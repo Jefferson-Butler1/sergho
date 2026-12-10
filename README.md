@@ -17,6 +17,12 @@ sergho
 linux only, and it wants a ghostty window: see [requirements](#requirements)
 and [install](#install).
 
+
+
+https://github.com/user-attachments/assets/372e5b3b-33e7-4cdf-ae5e-fbc29d7d90a6
+
+
+
 # goal
 
 a simple browser in the terminal for ghostty/etc. to browse the web
