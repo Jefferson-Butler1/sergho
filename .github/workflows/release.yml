@@ -1,0 +1,91 @@
+name: Release
+
+# Every push to main is checked, built and published:
+#
+#   - always to the rolling "tip" prerelease, which is moved to the new commit
+#   - and as a versioned release (v0.0.1, ...) the first time main carries a
+#     Cargo.toml version that has no release yet
+#
+# So to cut a release, bump `version` in Cargo.toml and merge. install.sh
+# installs the latest versioned release; SERGHO_VERSION=tip installs tip.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: [check, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # One directory per artifact: artifacts/<asset>/sergho and
+      # artifacts/third-party-licenses/THIRD-PARTY-LICENSES.txt
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Package
+        run: |
+          mkdir dist
+          for dir in artifacts/sergho-*; do
+            name="$(basename "$dir")"
+            mkdir "dist/$name"
+            # Artifacts do not keep the executable bit.
+            install -m 755 "$dir/sergho" "dist/$name/sergho"
+            cp README.md LICENSE-MIT LICENSE-APACHE \
+              artifacts/third-party-licenses/THIRD-PARTY-LICENSES.txt \
+              "dist/$name/"
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+            (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+            rm -r "dist/$name"
+          done
+          ls -l dist
+
+      - name: Publish tip
+        run: |
+          notes="Built from main at $GITHUB_SHA. Unstable."
+          if gh release view tip >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/tip" \
+              -f sha="$GITHUB_SHA" -F force=true
+            gh release upload tip dist/* --clobber
+            gh release edit tip --prerelease --notes "$notes"
+          else
+            gh release create tip dist/* --target "$GITHUB_SHA" --prerelease \
+              --title tip --notes "$notes"
+          fi
+
+      - name: Publish a versioned release if Cargo.toml has a new version
+        run: |
+          tag="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released; only tip was updated."
+            exit 0
+          fi
+          flags=""
+          case "$tag" in
+            *-*) flags="--prerelease" ;;
+          esac
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" \
+            --title "$tag" --generate-notes $flags

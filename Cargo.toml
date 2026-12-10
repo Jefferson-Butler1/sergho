@@ -1,0 +1,40 @@
+[package]
+name = "sergho"
+version = "0.0.1"
+edition = "2024"
+description = "Terminal web browser: Servo rendering drawn into Ghostty"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/neutral-engineering/sergho"
+readme = "README.md"
+keywords = ["browser", "terminal", "servo", "ghostty", "tui"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+servo = { version = "=0.5.0", default-features = false, features = [
+  "baked-in-resources", "bundled_freetype", "js_jit",
+] }
+dpi = "0.1"
+euclid = "0.22"
+url = "2.5"
+rustls = { version = "0.23", default-features = false, features = [
+  "std", "tls12", "logging", "aws-lc-rs",
+] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+base64 = "0.22"
+libc = "0.2"
+ratatui = "0.30"
+# Not used directly. Servo 0.5 pulls in rsa 0.10.0-rc.18, which does not compile
+# against the final pkcs1 0.8.0 that a fresh resolve (no Cargo.lock, e.g.
+# `cargo install` without --locked) would pick. Remove when Servo is upgraded.
+pkcs1 = "=0.8.0-rc.4"
+
+# Release artifacts: `cargo build --profile dist`
+# (see .github/workflows/build.yml)
+[profile.dist]
+inherits = "release"
+strip = true

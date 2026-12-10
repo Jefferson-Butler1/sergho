@@ -1,0 +1,5 @@
+# Stable options only, so `cargo fmt --check` works on stable.
+# Keep in step with .editorconfig (rustfmt does not read it).
+edition = "2024"
+max_width = 80
+tab_spaces = 2

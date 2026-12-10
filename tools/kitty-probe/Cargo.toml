@@ -1,0 +1,14 @@
+[package]
+name = "kitty-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Empirical checks of Ghostty's Kitty graphics behaviour for sergho (run in a bare Ghostty window)"
+
+[dependencies]
+libc = "0.2"
+base64 = "0.22"
+
+[profile.release]
+debug = 1

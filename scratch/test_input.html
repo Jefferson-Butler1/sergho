@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Input & Scroll Test Page</title>
+<style>
+  body { font-family: monospace; margin: 20px; background: #222; color: #eee; }
+  input, textarea { font-size: 16px; padding: 8px; margin: 10px 0; width: 400px; background: #333; color: #fff; border: 1px solid #555; }
+  .content { height: 3000px; padding: 20px 0; }
+  .line { margin: 15px 0; color: #aaa; }
+</style>
+</head>
+<body>
+  <h1>Test Page: Input vs Scroll</h1>
+  <p>Click into the text input below and type <b>hello j k g</b>.</p>
+  <input type="text" id="text-input" placeholder="Type here...">
+  <br>
+  <textarea id="text-area" rows="4" placeholder="Textarea..."></textarea>
+  <div class="content">
+    <div class="line">--- Line 1: Scroll content begins ---</div>
+    <div class="line">--- Line 2: The quick brown fox jumps over the lazy dog ---</div>
+    <div class="line">--- Line 3: More content here to scroll through ---</div>
+    <div class="line">--- Line 4: Testing j/k scrolling ---</div>
+    <div class="line">--- Line 5: Page down and Page up testing ---</div>
+    <div class="line">--- Line 6: Bottom of section 1 ---</div>
+  </div>
+</body>
+</html>

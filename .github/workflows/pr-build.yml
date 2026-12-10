@@ -1,0 +1,30 @@
+name: PR build
+
+# Builds the release binaries for a pull request so reviewers can download and
+# run them (Artifacts on the workflow run, kept 14 days). It runs only when
+#
+#   - the pull request is not a draft, and
+#   - it carries the "build" label, which only people with triage access or
+#     above can add.
+#
+# While the label stays on, new pushes are built too; remove it to stop.
+# This uses the pull_request event, so the code gets a read-only token and no
+# secrets, including for pull requests from forks.
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: >-
+      !github.event.pull_request.draft &&
+      contains(github.event.pull_request.labels.*.name, 'build')
+    uses: ./.github/workflows/build.yml

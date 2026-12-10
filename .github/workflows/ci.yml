@@ -1,0 +1,66 @@
+name: CI
+
+# Runs on pull requests once they are marked ready for review (not on drafts),
+# and is called by release.yml for pushes to main.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Servo with full debuginfo is a ~1.2 GB binary and a much larger target dir.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      # Build needs cmake (aws-lc-sys), python3 (stylo), libclang (bindgen),
+      # curl (prebuilt SpiderMonkey download) and fontconfig headers. The
+      # tests need Mesa's software EGL and at least one font at runtime.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config python3 libclang-dev curl \
+            libfontconfig1-dev libegl1 libgl1-mesa-dri fonts-dejavu-core
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal \
+            --component rustfmt,clippy
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            tools/kitty-probe
+
+      - name: Format
+        run: |
+          cargo fmt --check
+          cargo fmt --check --manifest-path tools/kitty-probe/Cargo.toml
+
+      - name: Clippy
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked \
+            --manifest-path tools/kitty-probe/Cargo.toml -- -D warnings
+
+      - name: Test
+        run: cargo test --locked

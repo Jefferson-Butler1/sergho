@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<p>sergho pty test fixture</p>
+<input id="box" type="checkbox">
+<script>
+  // Servo prints the validation message of reportValidity() to stdout
+  // (servo-script dom/form/validation.rs), so the page controls those bytes.
+  const ESC = String.fromCharCode(27);
+  const BEL = String.fromCharCode(7);
+  const box = document.getElementById("box");
+  box.setCustomValidity("SERGHO-INJECT-MARK " + ESC + "]2;injected title" + BEL + ESC + "[31m red");
+  box.reportValidity();
+  box.blur();
+</script>
+<!-- Parsed only after the script has run, so once sergho's URL bar shows this title the
+     message above has been printed. -->
+<title>SERGHO-FIXTURE-READY</title>

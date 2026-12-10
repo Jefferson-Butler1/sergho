@@ -1,0 +1,113 @@
+name: Build
+
+# Reusable: builds the Linux release binaries and the third-party license
+# notices and uploads them as workflow artifacts. Called by release.yml
+# (pushes to main) and pr-build.yml (pull requests a maintainer labels).
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  binaries:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Built on Ubuntu 24.04: needs glibc 2.39 or newer at runtime.
+          - asset: sergho-x86_64-unknown-linux-gnu
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+            distro: ubuntu
+          - asset: sergho-aarch64-unknown-linux-gnu
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+            distro: ubuntu
+          # Built in an Arch container against Arch's current libraries.
+          - asset: sergho-x86_64-archlinux
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+            distro: arch
+            container: archlinux:latest
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 180
+    steps:
+      # Before checkout, so the Arch container has git.
+      - name: Install system packages (Arch)
+        if: matrix.distro == 'arch'
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git cmake python clang curl fontconfig rust \
+            mesa ttf-dejavu
+
+      - uses: actions/checkout@v7
+
+      # Build needs cmake (aws-lc-sys), python3 (stylo), libclang (bindgen),
+      # curl (prebuilt SpiderMonkey download) and fontconfig headers. The
+      # smoke test needs Mesa's software EGL and a font.
+      - name: Install system packages (Ubuntu)
+        if: matrix.distro == 'ubuntu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config python3 libclang-dev curl \
+            libfontconfig1-dev libegl1 libgl1-mesa-dri fonts-dejavu-core
+
+      - name: Install Rust (Ubuntu)
+        if: matrix.distro == 'ubuntu'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Build
+        run: cargo build --locked --profile dist --target ${{ matrix.target }}
+
+      # Renders a local page headlessly, so it exercises Servo, Mesa and
+      # fontconfig without depending on the network.
+      - name: Smoke test
+        run: |
+          bin="target/${{ matrix.target }}/dist/sergho"
+          "$bin" --version
+          "$bin" --screenshot smoke.png "file://$PWD/scratch/test_input.html"
+          test -s smoke.png
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: target/${{ matrix.target }}/dist/sergho
+          if-no-files-found: error
+          retention-days: 14
+
+  # License texts for every crate linked into the binary. Fails if a
+  # dependency uses a license that is not on the accepted list in about.toml.
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Install cargo-about
+        run: cargo install cargo-about --locked --features cli --version 0.9.3
+
+      - name: Generate THIRD-PARTY-LICENSES.txt
+        run: |
+          cargo about generate --locked --fail \
+            -o THIRD-PARTY-LICENSES.txt about.hbs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: third-party-licenses
+          path: THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+          retention-days: 14
